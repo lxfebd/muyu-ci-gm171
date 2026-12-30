@@ -1,0 +1,41 @@
+{
+  "inputs": {
+    "kernelcache_sha256": "38e6d9fa5f789b8228f4617ef4c6d2a3fd8ab564abdc9b62920f1db53fc1780a",
+    "entry": "com.apple.kernel"
+  },
+  "functions": [
+    {
+      "original": "0xfffffe000ad94128",
+      "original_size": 16,
+      "original_sha256": "486f0d0485670e933a6986389c215972ab15ae46a265bfa627f24f6f43ee3ab1",
+      "native_symbol": "_thread_tid",
+      "evidence": "The GM171 donor kernel.map.json identifies this exact function as reviewed _thread_tid, and the donor report leaves it mapped rather than stubbed. Its complete body is BTI, a null-thread guard, a load from thread+0x4f0, and RET, matching osfmk/kern/thread.c thread_tid. Both the rebuilt DEVELOPMENT kernel and the RELEASE fileset reference define _thread_tid. Resolve the current native address by symbol."
+    },
+    {
+      "original": "0xfffffe000ad94e9c",
+      "original_size": 84,
+      "original_sha256": "15e9c81465efac6623f23e50ec9ccfe028aa75f4b8d009b2ad9962c2639727a8",
+      "native_symbol": "_thread_set_allocation_name",
+      "evidence": "The GM171 donor kernel.map.json identifies this exact function as reviewed _thread_set_allocation_name, and the donor report leaves it mapped rather than stubbed. The body authenticates the thread and thread_ro pointers, checks the allocation_name field, stores the new value only when the field is empty, and returns; this matches osfmk/kern/thread.c thread_set_allocation_name and the reviewed 23F84 ABI record. Both the rebuilt DEVELOPMENT kernel and the RELEASE fileset reference define _thread_set_allocation_name. Resolve the current native address by symbol."
+    },
+    {
+      "original": "0xfffffe000b4424c4",
+      "original_size": 16,
+      "original_sha256": "b113410a1cd6adc823c24b2b23af585cd9c7ccbcec8e9219693fa20f7c417cc8",
+      "native_symbol": "_IOLockAlloc",
+      "evidence": "The GM171 donor kernel.map.json identifies this exact function as reviewed _IOLockAlloc. Its complete body is BTI, ADRP/LDR of IOLockGroup at 0xfffffe000b929330, and a tail branch to lck_mtx_alloc_init at 0xfffffe000ad43134. This matches iokit/Kernel/IOLocks.cpp IOLockAlloc. Both newly built DEVELOPMENT and RELEASE images define _IOLockAlloc. Resolve the current native address by symbol."
+    }
+  ],
+  "sites": [
+    {
+      "site": "0xfffffe0007f873f0",
+      "native_symbol": "_PE_arm_debug_panic_hook",
+      "evidence": "The original MH_FILESET slot contains chained fixup 0x100000000406a8, targeting 0xfffffe00070446a8. The 24A446 AppleARMWatchdogTimer/AppleProcessorTrace panic-notify contract replaces and calls this callback with PACIA discriminator 0x2abe, matching the native _PE_arm_debug_panic_hook initializer and its retained callback fixup. Both the rebuilt DEVELOPMENT kernel and the RELEASE fileset reference define _PE_arm_debug_panic_hook. Rebind this pointer slot to the native symbol instead of preserving its obsolete target address."
+    },
+    {
+      "site": "0xfffffe00083586a8",
+      "native_symbol": "_kext_assertions_enable",
+      "evidence": "The original MH_FILESET slot contains chained fixup 0x100000048afce8, targeting 0xfffffe000b8b3ce8. IOHIDFamily uses this slot for APPLE_KEXT_ASSERTIONS' mach_assert_enabled() check, which reads the integer kext_assertions_enable before guarded assertions. Keeping the obsolete target would address unrelated data in the rebuilt kernel. Both the rebuilt DEVELOPMENT kernel and the RELEASE fileset reference define _kext_assertions_enable. Rebind this pointer slot to the native integer."
+    }
+  ]
+}

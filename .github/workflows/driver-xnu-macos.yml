@@ -1,0 +1,67 @@
+name: Muyu XNU driver compile
+
+on:
+  push:
+    branches: [gpu-gm171-m6e-port]
+    paths:
+      - '.github/workflows/driver-xnu-macos.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: muyu-xnu-driver-compile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    name: Standalone driver compile audit
+    runs-on: macos-26-intel
+    timeout-minutes: 240
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      ZERO_AR_DATE: '1'
+      UNIXNU_XNU_ARCH: arm64e
+      UNIXNU_IOS_VERSION: '27.0'
+
+    steps:
+      - name: Check out the device port
+        uses: actions/checkout@v4
+        with:
+          path: UniXNU-muyu
+
+      - name: Record pinned inputs
+        run: |
+          mkdir -p artifacts
+          {
+            echo "device=$(git -C UniXNU-muyu rev-parse HEAD)"
+            echo "xcode=$(xcodebuild -version | tr '\n' ' ')"
+            echo "runner=$(sw_vers -productVersion)"
+          } | tee artifacts/input-revisions.txt
+
+      - name: Compile standalone driver cores
+        working-directory: UniXNU-muyu
+        run: |
+          python3 scripts/check-driver-core-compile.py --output "$RUNNER_TEMP/driver-core-compile"
+          cp "$RUNNER_TEMP/driver-core-compile/report.json" "$GITHUB_WORKSPACE/artifacts/driver-core-report.json"
+          find "$RUNNER_TEMP/driver-core-compile" -maxdepth 1 -type f -name '*.a' -print | sort \
+            > "$GITHUB_WORKSPACE/artifacts/archive-files.txt"
+          {
+            echo 'Standalone arm64e/iOS 27 driver-core compilation completed.'
+            echo 'The verified archives are the touch core, USB auxiliary I2C core, and GPU RPMh core.'
+            echo 'Full XNU integration was not run because the framework requires a bootstrap candidate and source/platform archives before its kernel link.'
+            echo 'No production kernel link, prelink, payload, firmware packaging, or device operation was run.'
+          } > "$GITHUB_WORKSPACE/artifacts/build-report.txt"
+
+      - name: Upload compile logs and archive inventory
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: muyu-xnu-driver-compile-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/driver-core-compile/*.a
+            ${{ runner.temp }}/driver-core-compile/report.json
+            artifacts/
+          if-no-files-found: warn
+          retention-days: 7
