@@ -1,0 +1,13 @@
+name: Trigger Muyu NativeMetal Runtime
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  call-native-metal:
+    uses: ./.github/workflows/muyu-native-metal-macos.yml
+    secrets:
+      MUYU_REBUILD_PASSPHRASE: ${{ secrets.MUYU_REBUILD_PASSPHRASE }}
