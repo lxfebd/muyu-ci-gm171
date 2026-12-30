@@ -52,7 +52,7 @@ jobs:
           IMGDIR=$(dirname "$IMG")
           OUTDIR="$RUNNER_TEMP/muyu-root-chunks"
           mkdir -p "$OUTDIR"
-          tar -cf - --sparse -C "$IMGDIR" userdata-root.img userdata-root.json | gzip -3 > "$RUNNER_TEMP/root.tar.gz"
+          tar -cf - -C "$IMGDIR" userdata-root.img | gzip -1 > "$RUNNER_TEMP/root.tar.gz"
           ls -lh "$RUNNER_TEMP/root.tar.gz"
           split -b 1500m "$RUNNER_TEMP/root.tar.gz" "$OUTDIR/root.tar.gz.part_"
           ls -lh "$OUTDIR"
