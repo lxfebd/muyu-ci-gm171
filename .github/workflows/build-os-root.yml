@@ -1,0 +1,75 @@
+name: Build Muyu 24A446 OS Root (userdata SHNGROOT)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  root:
+    runs-on: macos-26-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: device
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Allenwdk/UniXNU
+          ref: c0d82c0a52884217aca1e56eecf35453675bf2f9
+          path: unixnu
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install pinned ipsw tool
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/ipsw"
+          mkdir -p "$tools"
+          curl -fsSL --retry 3 --output "$tools/ipsw.tar.gz" \
+            https://github.com/blacktop/ipsw/releases/download/v3.1.742/ipsw_3.1.742_macOS_x86_64.tar.gz
+          printf '%s  %s\n' a04adb1e2d619a461042251d04ea2fccb009206d248f64c7da5d56964d8704d0 \
+            "$tools/ipsw.tar.gz" | shasum -a 256 -c -
+          tar -xzf "$tools/ipsw.tar.gz" -C "$tools" ipsw
+          chmod +x "$tools/ipsw"
+          echo "$tools" >> "$GITHUB_PATH"
+      - name: Build and verify SHNGROOT root image
+        working-directory: unixnu
+        run: |
+          set -euo pipefail
+          export PATH="$PATH:/opt/homebrew/bin"
+          export GITHUB_TOKEN="${{ github.token }}"
+          python3 ../device/scripts/build-muyu-root.py --unixnu . --out "$RUNNER_TEMP/muyu-root"
+          find "$RUNNER_TEMP/muyu-root" -type f -name "userdata-root.img"
+          ls -lh "$RUNNER_TEMP/muyu-root"/muyu/ipados-27.0.1-24A446/*/userdata/
+      - name: Compress sparse root and split into 1.5GB chunks
+        run: |
+          set -euo pipefail
+          IMG=$(find "$RUNNER_TEMP/muyu-root" -type f -name "userdata-root.img" | head -n 1)
+          IMGDIR=$(dirname "$IMG")
+          OUTDIR="$RUNNER_TEMP/muyu-root-chunks"
+          mkdir -p "$OUTDIR"
+          tar -cf - --sparse -C "$IMGDIR" userdata-root.img userdata-root.json | gzip -3 > "$RUNNER_TEMP/root.tar.gz"
+          ls -lh "$RUNNER_TEMP/root.tar.gz"
+          split -b 1500m "$RUNNER_TEMP/root.tar.gz" "$OUTDIR/root.tar.gz.part_"
+          ls -lh "$OUTDIR"
+      - name: Upload root chunks
+        uses: actions/upload-artifact@v4
+        with:
+          name: muyu-os-root-shngroot-chunks
+          path: ${{ runner.temp }}/muyu-root-chunks/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - name: Upload root verification report
+        uses: actions/upload-artifact@v4
+        with:
+          name: muyu-os-root-verification-report
+          path: |
+            ${{ runner.temp }}/muyu-root/**/muyu-root-verification.json
+            ${{ runner.temp }}/muyu-root/**/userdata-root.json
+          retention-days: 7
+          if-no-files-found: ignore
